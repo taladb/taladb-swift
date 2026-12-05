@@ -147,7 +147,8 @@ final class CloseCheckedTests: DatabaseTestCase {
     }
 
     /// A live query ends with `.closed` and releases the file whether the
-    /// close succeeds or fails.
+    /// close succeeds or fails. Live queries are torn down before the native
+    /// close, so the failing variant guards that order.
     func testCloseCheckedEndsLiveQueries() async throws {
         for fail in [false, true] {
             let url = file("watch-\(fail).db")

@@ -88,8 +88,8 @@ call from the main actor. One `TalaDB` can be shared freely across tasks.
 - **Closing**: `close()` waits for running operations and is idempotent. A
   database also closes when its last reference goes away. Neither reports a
   failed final flush. With `flushEveryWrite: false`, close with
-  `try db.closeChecked()`, which throws `TalaDBError.engine` (code
-  `"Storage"`) if batched writes could not be written. The database is
+  `try db.closeChecked()`, which throws `TalaDBError.engine` (usually with
+  code `"Storage"`) if batched writes could not be written. The database is
   closed even then, and a second `closeChecked()` does nothing.
 
 ### Live queries

@@ -11,8 +11,7 @@ import TalaDBFFI
 /// The error the engine reported for the call that just failed on this thread,
 /// with its code. Both are thread-local, so they are read together here.
 func engineError(_ fallback: String) -> TalaDBError {
-    if let error = lastEngineError() { return error }
-    return .engine(fallback, code: taladb_last_error_code().map { String(cString: $0) })
+    lastEngineError(fallback: fallback) ?? .engine(fallback)
 }
 
 /// The error the engine reported for the call that just returned on this
@@ -20,12 +19,16 @@ func engineError(_ fallback: String) -> TalaDBError {
 /// that report failure only through the thread-local slot: every entry point
 /// clears it first, so a message here is never left over from an earlier call.
 ///
+/// A code without a message (the engine could not store the message) still
+/// counts as a failure, reported with `fallback`.
+///
 /// The message pointer is valid only until the next `taladb_*` call on this
 /// thread, so it is copied here; the code is a static string.
-func lastEngineError() -> TalaDBError? {
-    guard let message = taladb_last_error() else { return nil }
+func lastEngineError(fallback: String = "TalaDB engine call failed") -> TalaDBError? {
+    let message = taladb_last_error().map { String(cString: $0) }
     let code = taladb_last_error_code().map { String(cString: $0) }
-    return .engine(String(cString: message), code: code)
+    guard message != nil || code != nil else { return nil }
+    return .engine(message ?? fallback, code: code)
 }
 
 /// Copy an engine-owned result string into a Swift string and free it. A NULL

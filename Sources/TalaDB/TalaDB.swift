@@ -180,13 +180,13 @@ public final class TalaDB: @unchecked Sendable {
             // one poll however many are open.
             for watch in open { watch.markClosing() }
             for watch in open { watch.close() }
-            // Clear the handle before freeing it: no path can reach a freed
-            // handle, even if the native close traps.
+            // Nothing else can read the handle during this barrier; clearing
+            // it first keeps "handle != nil" meaning "not yet freed".
             self.handle = nil
             nativeClose(handle)
             // Read on this thread, before any other engine call: the slot is
             // thread-local and the next call clears it.
-            return lastEngineError()
+            return lastEngineError(fallback: "close failed")
         }
     }
 

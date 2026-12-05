@@ -4,7 +4,7 @@
 
 Built on TalaDB engine v0.13.4, a reliability release. Adds `closeChecked()`. Nothing that compiled against 0.2.3 stops compiling. No storage format or C ABI change: the C ABI stays at version 2, and databases written by 0.2.3 open unchanged. Details: [engine changelog](https://github.com/taladb/taladb/blob/main/CHANGELOG.md#0134--2026-12-05).
 
-- **`closeChecked()`** closes the database the same way as `close()`, and throws if closing failed. With `flushEveryWrite: false`, closing first writes the batched commits to disk. If that fails, for example because the storage went away, `closeChecked()` throws `TalaDBError.engine` with code `"Storage"`, and writes since the last successful `flush()` may be lost.
+- **`closeChecked()`** closes the database the same way as `close()`, and throws if closing failed. With `flushEveryWrite: false`, closing first writes the batched commits to disk. If that fails, for example because the storage went away, `closeChecked()` throws `TalaDBError.engine`, usually with code `"Storage"`, and writes since the last successful `flush()` may be lost.
   - The database is closed even when `closeChecked()` throws. Later calls throw `.closed`, and calling `closeChecked()` again does nothing.
   - `close()` and closing by releasing the last reference still never throw, and they do not report this failure. With `flushEveryWrite: false`, use `closeChecked()`, or call `flush()` and handle its error before `close()`.
   - With the default `flushEveryWrite: true`, every write is already on disk when it returns.
@@ -14,6 +14,7 @@ Built on TalaDB engine v0.13.4, a reliability release. Adds `closeChecked()`. No
 ### Behavior changes
 
 - `compact()` on an encrypted database now compacts it, so it takes time and can throw.
+- Creating an index whose key collides with another collection's index now throws instead of silently doing nothing. Keys collide only for names around a `:`, such as collection `b` with field `:x` and collection `b:` with field `x`.
 
 ### Tested on
 
