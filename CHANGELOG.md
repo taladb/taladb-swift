@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0 — 2026-12-05
+
+Built on TalaDB engine v0.13.4, a reliability release. Adds `closeChecked()`. Nothing that compiled against 0.2.3 stops compiling. No storage format or C ABI change: the C ABI stays at version 2, and databases written by 0.2.3 open unchanged. Details: [engine changelog](https://github.com/taladb/taladb/blob/main/CHANGELOG.md#0134--2026-12-05).
+
+- **`closeChecked()`** closes the database the same way as `close()`, and throws if closing failed. With `flushEveryWrite: false`, closing first writes the batched commits to disk. If that fails, for example because the storage went away, `closeChecked()` throws `TalaDBError.engine` with code `"Storage"`, and writes since the last successful `flush()` may be lost.
+  - The database is closed even when `closeChecked()` throws. Later calls throw `.closed`, and calling `closeChecked()` again does nothing.
+  - `close()` and closing by releasing the last reference still never throw, and they do not report this failure. With `flushEveryWrite: false`, use `closeChecked()`, or call `flush()` and handle its error before `close()`.
+  - With the default `flushEveryWrite: true`, every write is already on disk when it returns.
+- **Search options**: a negative `HybridOptions.candidates` now throws `TalaDBError.invalidArgument` before the search runs. Before, the engine silently ignored it and used its default. A non-finite number in `Bm25Options` or `HybridOptions` throws `.invalidArgument`, as before. Valid options behave as in 0.2.3.
+- **Engine v0.13.4** fixes, among others: index definitions mixing between collections whose names differ only by a trailing `:`, `compact()` doing nothing on an encrypted database, and the encryption salt of a new database not being written durably. Waiting writers take turns again. With two or more concurrent writers and `flushEveryWrite: false`, total write throughput is back at engine 0.13.1 levels, lower than 0.2.3.
+
+### Behavior changes
+
+- `compact()` on an encrypted database now compacts it, so it takes time and can throw.
+
+### Tested on
+
+macOS 15 (Intel), an iOS 18.2 simulator, and Linux in CI. Not yet tested on a physical iOS device.
+
 ## 0.2.3 — 2026-11-21
 
 Three APIs the Kotlin and JavaScript bindings already had. Built on TalaDB engine v0.13.3, a React Native iOS hotfix that changes nothing this package uses: no storage format or C ABI change. Details: [engine changelog](https://github.com/taladb/taladb/blob/main/CHANGELOG.md#0133--2026-11-21).

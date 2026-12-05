@@ -17,7 +17,7 @@ and optional encryption at rest. Everything runs on the device in a single file.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/taladb/taladb-swift", from: "0.2.3"),
+    .package(url: "https://github.com/taladb/taladb-swift", from: "0.3.0"),
 ],
 targets: [
     .target(name: "MyApp", dependencies: [.product(name: "TalaDB", package: "taladb-swift")]),
@@ -82,8 +82,15 @@ call from the main actor. One `TalaDB` can be shared freely across tasks.
   duplicate `_id`) throw `TalaDBError.engine(message, code:)`; branch on
   `error.code` against `TalaDBErrorCode` (`.encryption`, `.duplicateId`, …),
   not on the message. Calls after `close()` throw `.closed`.
+- **Durability**: by default every write is on disk before it returns.
+  `TalaDBConfig(flushEveryWrite: false)` batches commits for more write
+  throughput; `flush()` writes them to disk and throws if that fails.
 - **Closing**: `close()` waits for running operations and is idempotent. A
-  database also closes when its last reference goes away.
+  database also closes when its last reference goes away. Neither reports a
+  failed final flush. With `flushEveryWrite: false`, close with
+  `try db.closeChecked()`, which throws `TalaDBError.engine` (code
+  `"Storage"`) if batched writes could not be written. The database is
+  closed even then, and a second `closeChecked()` does nothing.
 
 ### Live queries
 
