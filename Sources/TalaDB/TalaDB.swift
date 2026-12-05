@@ -11,6 +11,7 @@ import TalaDBFFI
 ///
 /// Call ``close()`` when done, or let the last reference go. Operations already
 /// running finish first; anything called afterwards throws `TalaDBError.closed`.
+/// ``closeChecked()`` closes the same way and also reports a failed final flush.
 public final class TalaDB: @unchecked Sendable {
     // Every access to `handle` and `watches` happens on `queue`. Operations
     // run as ordinary concurrent blocks; close() and the watch bookkeeping run
@@ -26,6 +27,9 @@ public final class TalaDB: @unchecked Sendable {
     // held until each stream next wakes.
     private let watchesLock = NSLock()
     private var watches: Set<LiveQuery> = []
+    /// Frees the native handle. Tests replace it to count native closes or to
+    /// leave a simulated failure in the engine's error slot; nothing else does.
+    var nativeClose: (OpaquePointer) -> Void = { taladb_close($0) }
 
     private init(handle: OpaquePointer) {
         self.handle = handle
@@ -36,8 +40,9 @@ public final class TalaDB: @unchecked Sendable {
         // reference, and that is often a block on `queue` itself — a
         // queue.sync there waits on itself, which libdispatch traps. No other
         // reference exists by now, so nothing else can touch the handle.
+        // A close error here has no one to report to; use closeChecked().
         for watch in watches { watch.close() }
-        if let handle { taladb_close(handle) }
+        if let handle { nativeClose(handle) }
     }
 
     /// Open the database at `url`, creating it if it does not exist, and run
@@ -138,13 +143,34 @@ public final class TalaDB: @unchecked Sendable {
 
     /// Close the database. Waits for running operations to finish; idempotent.
     /// Blocks the calling thread for that wait.
+    ///
+    /// Does not report a failure of the final flush. With
+    /// `flushEveryWrite: false`, use ``closeChecked()``, or call ``flush()``
+    /// and handle its error before closing.
     public func close() {
-        closeNow()
+        _ = closeNow()
     }
 
-    private func closeNow() {
+    /// Close the database like ``close()``, and throw if the engine reports
+    /// that closing failed.
+    ///
+    /// With `flushEveryWrite: false`, closing first flushes batched writes; if
+    /// that fails, this throws `TalaDBError.engine` with the engine's code
+    /// (usually ``TalaDBErrorCode/storage``), and writes since the last
+    /// successful ``flush()`` may not be durable.
+    ///
+    /// The database is closed even when this throws: later operations throw
+    /// `TalaDBError.closed`, and calling `closeChecked()` again does nothing
+    /// and does not throw.
+    public func closeChecked() throws {
+        if let error = closeNow() { throw error }
+    }
+
+    /// Close once, and return the error the engine reported for it; nil when
+    /// the close succeeded or the database was already closed.
+    private func closeNow() -> TalaDBError? {
         queue.sync(flags: .barrier) {
-            guard let handle else { return }
+            guard let handle else { return nil }
             let open = watchesLock.locked {
                 defer { watches.removeAll() }
                 return watches
@@ -154,8 +180,13 @@ public final class TalaDB: @unchecked Sendable {
             // one poll however many are open.
             for watch in open { watch.markClosing() }
             for watch in open { watch.close() }
-            taladb_close(handle)
+            // Clear the handle before freeing it: no path can reach a freed
+            // handle, even if the native close traps.
             self.handle = nil
+            nativeClose(handle)
+            // Read on this thread, before any other engine call: the slot is
+            // thread-local and the next call clears it.
+            return lastEngineError()
         }
     }
 

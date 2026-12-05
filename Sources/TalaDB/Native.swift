@@ -11,8 +11,20 @@ import TalaDBFFI
 /// The error the engine reported for the call that just failed on this thread,
 /// with its code. Both are thread-local, so they are read together here.
 func engineError(_ fallback: String) -> TalaDBError {
+    if let error = lastEngineError() { return error }
+    return .engine(fallback, code: taladb_last_error_code().map { String(cString: $0) })
+}
+
+/// The error the engine reported for the call that just returned on this
+/// thread, or nil if that call succeeded. For calls such as `taladb_close`
+/// that report failure only through the thread-local slot: every entry point
+/// clears it first, so a message here is never left over from an earlier call.
+///
+/// The message pointer is valid only until the next `taladb_*` call on this
+/// thread, so it is copied here; the code is a static string.
+func lastEngineError() -> TalaDBError? {
+    guard let message = taladb_last_error() else { return nil }
     let code = taladb_last_error_code().map { String(cString: $0) }
-    guard let message = taladb_last_error() else { return .engine(fallback, code: code) }
     return .engine(String(cString: message), code: code)
 }
 

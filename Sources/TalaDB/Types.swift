@@ -189,7 +189,8 @@ public struct HybridOptions: Sendable, Equatable {
     public var rrfK: Double?
     public var textWeight: Double?
     public var vectorWeight: Double?
-    /// How many results each of the text and vector searches contributes before fusion.
+    /// How many results each of the text and vector searches contributes
+    /// before fusion. Must not be negative.
     public var candidates: Int?
     public var bm25: Bm25Options
 

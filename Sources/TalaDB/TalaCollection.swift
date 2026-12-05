@@ -264,6 +264,9 @@ public struct TalaCollection<Document: Codable & Sendable>: Sendable {
         options: HybridOptions = HybridOptions()
     ) async throws -> [HybridHit<Document>] {
         guard topK >= 0 else { throw TalaDBError.invalidArgument("topK must not be negative") }
+        if let candidates = options.candidates, candidates < 0 {
+            throw TalaDBError.invalidArgument("candidates must not be negative")
+        }
         let name = name
         return try await database.run { handle in
             let filterJSON = try filter.map { try jsonText($0) }
