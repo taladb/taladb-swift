@@ -4,7 +4,6 @@
 
 Built on TalaDB engine v0.14.0. No API, storage format or C ABI change: code written for 0.3.0 compiles as before, databases written by 0.3.0 open unchanged, and 0.3.0 can still open them afterwards. Details: [engine changelog](https://github.com/taladb/taladb/blob/main/CHANGELOG.md#0140--2027-01-01).
 
-- **Clearer error when an open is refused**: for a wrong or missing passphrase, the message now also says that no stored data was changed. The error code is still `"Encryption"`.
 - The engine's new backup and restore functions are not available in this package.
 - **Tests**: 29 new tests cover JSON coding, argument checks, error descriptions, vector index maintenance, grouping, and a database that is dropped without `close()`. Thanks to [@diversity-health-networx](https://github.com/diversity-health-networx) ([#21](https://github.com/taladb/taladb-swift/pull/21)).
 
